@@ -1,0 +1,51 @@
+namespace merchant
+
+priv fn arg(i: u64) -> str needs { std.sys.Env } fails { std.NotFound } {
+    std.sys.Env.arg(i).get()?
+}
+
+priv fn number(i: u64) -> u64 needs { std.sys.Env } fails { std.NotFound, std.Malformed, std.Overflow } {
+    std.num.parse_u64(arg(i)?)?
+}
+
+priv fn block(i: u64) -> blood_indexer.Block needs { std.sys.Env } fails { std.NotFound, std.Malformed, std.Overflow } {
+    blood_indexer.Block { height: number(i)?, hash: arg(i+1)?, parent: arg(i+2)? }
+}
+
+priv fn decision(a: blood_indexer.Block, b: blood_indexer.Block) -> str {
+    let d = blood_indexer.classify(a, b)
+    if d is .Append { return "append" }
+    if d is .AlreadyIndexed { return "same" }
+    if d is .Reconcile { return "reconcile" }
+    "invalid"
+}
+
+priv fn run() -> u8 needs { std.sys.Env, std.sys.Stdio } fails { std.NotFound, std.Malformed, std.Overflow, blood_pay.Error, std.sys.IoError } {
+    let op = arg(0)?
+    if op == "classify" {
+        let d = decision(block(1)?, block(4)?)
+        std.sys.Stdio.write_out("$d\n")?
+        return 0
+    }
+    if op != "evaluate" { return 2 }
+    let invoice = blood_pay.Invoice { chain: arg(1)?, address: arg(2)?, amount: number(3)?, confirmations: number(4)? }
+    let tip = number(5)?
+    let credits: Vec<blood_pay.Credit> = []
+    let i: u64 = 6
+    while std.sys.Env.arg(i).is_some() {
+        let h = number(i+5)?
+        if h == 0 || h > tip { return 2 }
+        credits.push(blood_pay.Credit {
+            chain: arg(i)?, address: arg(i+1)?, transaction: arg(i+2)?,
+            output: number(i+3)?, amount: number(i+4)?, confirmations: tip - h + 1,
+        })
+        i += 6
+    }
+    let s = blood_pay.evaluate(invoice, credits)?
+    std.sys.Stdio.write_out("${s.received} ${s.confirmed} ${s.paid}\n")?
+    0
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } {
+    try { run()? } catch { _ => { std.sys.Stdio.eprintln("invalid merchant input or evaluation failure"); 1 } }
+}

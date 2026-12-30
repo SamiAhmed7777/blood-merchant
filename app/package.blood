@@ -1,0 +1,5 @@
+Package {
+    name: "merchant"
+    entry: "merchant.main"
+    deps: [Dep { name: "blood_pay" }, Dep { name: "blood_indexer" }]
+}

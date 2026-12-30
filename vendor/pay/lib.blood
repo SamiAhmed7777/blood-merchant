@@ -1,0 +1,94 @@
+namespace blood_pay
+
+pub struct Invoice {
+    pub chain: str,
+    pub address: str,
+    pub amount: u64,
+    pub confirmations: u64,
+}
+
+pub struct Credit {
+    pub chain: str,
+    pub address: str,
+    pub transaction: str,
+    pub output: u64,
+    pub amount: u64,
+    pub confirmations: u64,
+}
+
+@derive(Copy)
+pub struct Settlement {
+    pub received: u64,
+    pub confirmed: u64,
+    pub paid: bool,
+}
+
+@derive(Copy)
+pub enum Error {
+    InvalidInvoice,
+    DuplicateOutput,
+    InvalidCredit,
+    Overflow,
+    TooManyCredits,
+}
+
+// Evaluate one coherent observation snapshot. Never persist a paid flag across reorgs.
+pub fn evaluate(invoice: Invoice, credits: [Credit]) -> Settlement fails { Error } {
+    if invoice.chain.is_empty() || invoice.address.is_empty() || invoice.amount == 0 || invoice.confirmations == 0 {
+        fail .InvalidInvoice
+    }
+    if credits.len() > 4096 { fail .TooManyCredits }
+    let received: u64 = 0
+    let confirmed: u64 = 0
+    for i in 0..credits.len() {
+        let c = credits[i]
+        if c.chain != invoice.chain || c.address != invoice.address { continue }
+        if c.transaction.is_empty() || c.amount == 0 { fail .InvalidCredit }
+        for j in 0..i {
+            let prior = credits[j]
+            if prior.chain == c.chain && prior.address == c.address && prior.transaction == c.transaction && prior.output == c.output {
+                fail .DuplicateOutput
+            }
+        }
+        if c.amount > std.u64.MAX - received { fail .Overflow }
+        received += c.amount
+        if c.confirmations >= invoice.confirmations {
+            confirmed += c.amount
+        }
+    }
+    Settlement { received, confirmed, paid: confirmed >= invoice.amount }
+}
+
+priv fn invoice() -> Invoice {
+    Invoice { chain: "MAZA:main", address: "test-address", amount: 100, confirmations: 2 }
+}
+priv fn credit(tx: str, amount: u64, conf: u64) -> Credit {
+    Credit { chain: "MAZA:main", address: "test-address", transaction: tx.clone(), output: 0, amount, confirmations: conf }
+}
+test "partial and confirmed payments" {
+    let entries = [credit("a", 60, 2), credit("b", 40, 1)]
+    let result = evaluate(invoice(), entries)?
+    assert result.received == 100
+    assert result.confirmed == 60
+    assert !result.paid
+}
+test "fully confirmed and reorg snapshot" {
+    assert evaluate(invoice(), [credit("a", 100, 2)])?.paid
+    assert !evaluate(invoice(), [credit("a", 100, 0)])?.paid
+}
+test "wrong chain and address ignored" {
+    let c = credit("a", 100, 3)
+    c.chain = "BTC:main"
+    let d = credit("b", 100, 3)
+    d.address = "other"
+    assert evaluate(invoice(), [move c, move d])?.received == 0
+}
+test "duplicate output rejected" {
+    let ok = try evaluate(invoice(), [credit("same", 60, 2), credit("same", 60, 2)])
+    assert ok.is_err()
+}
+test "overflow rejected" {
+    let ok = try evaluate(invoice(), [credit("a", std.u64.MAX, 2), credit("b", 1, 2)])
+    assert ok.is_err()
+}
+

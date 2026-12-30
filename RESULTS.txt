@@ -1,0 +1,36 @@
+blood 0.0.27 (#b574eb11, store vintage #b6a0044a)
+Debian clang version 19.1.7 (3+b1)
+Target: x86_64-pc-linux-gnu
+Thread model: posix
+Python 3.12.16
+ok: check
+ok: 0 lint findings
+ok listed=0 picked=10 executed=10 passed=10 failed=0 skipped=0 refused=0
+ok listed=0 picked=10 executed=10 passed=10 failed=0 skipped=0 refused=0
+ok: built merchant.main -> ./bridge
+test_anchor_and_revision (test_merchant.Merchant.test_anchor_and_revision) ... ok
+test_changed_content (test_merchant.Merchant.test_changed_content) ... ok
+test_corrupt_checkpoint (test_merchant.Merchant.test_corrupt_checkpoint) ... ok
+test_distinct_indices_and_unrelated_credit (test_merchant.Merchant.test_distinct_indices_and_unrelated_credit) ... ok
+test_duplicate_same_block_and_across_blocks (test_merchant.Merchant.test_duplicate_same_block_and_across_blocks) ... ok
+test_full_history (test_merchant.Merchant.test_full_history) ... ok
+test_gap_fork_and_network (test_merchant.Merchant.test_gap_fork_and_network) ... ok
+test_invalid_amounts (test_merchant.Merchant.test_invalid_amounts) ... ok
+test_native_overflow (test_merchant.Merchant.test_native_overflow) ... ok
+test_orphan_cannot_change_value_or_destination (test_merchant.Merchant.test_orphan_cannot_change_value_or_destination) ... ok
+test_restart (test_merchant.Merchant.test_restart) ... ok
+test_same_height_confirmation_loss (test_merchant.Merchant.test_same_height_confirmation_loss) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.638s
+
+OK
+stage          tip           height  received  confirmed  paid  removed  added
+genesis        fcb20b00fc1e       0         0          0 False       0      0
+partial        315ba6763dc8       1        60          0 False       0      1
+second credit  085e1d14f222       2       100         60 False       0      1
+settled        ade2c5bff794       3       100        100 True        0      1
+Interrupted before commit. Reopened the last committed tip and retried.
+fork           5386bf7e25a7       2        60         60 False       2      1
+re-included    199ecc27691c       3       100         60 False       0      1
+settled again  302b4704aad3       4       100        100 True        0      1

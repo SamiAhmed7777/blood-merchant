@@ -1,0 +1,53 @@
+namespace blood_indexer
+
+pub struct Block {
+    pub height: u64,
+    pub hash: str,
+    pub parent: str,
+}
+
+@derive(Copy)
+pub enum Decision {
+    Append,
+    AlreadyIndexed,
+    Reconcile,
+    Invalid,
+}
+
+// Classify a candidate relative to a verified local tip. Reconcile requires
+// fetching a common ancestor; never silently replace an indexed block.
+pub fn classify(tip: Block, next: Block) -> Decision {
+    if tip.hash.is_empty() || next.hash.is_empty() || next.hash == next.parent {
+        return .Invalid
+    }
+    if next.height == tip.height && next.hash == tip.hash {
+        if next.parent == tip.parent { return .AlreadyIndexed }
+        return .Invalid
+    }
+    if tip.height == std.u64.MAX { return .Invalid }
+    if next.height == tip.height + 1 && next.parent == tip.hash {
+        return .Append
+    }
+    .Reconcile
+}
+
+priv fn tip() -> Block {
+    Block { height: 10, hash: "tip", parent: "previous" }
+}
+test "direct child appends" {
+    assert classify(tip(), Block { height: 11, hash: "child", parent: "tip" }) is .Append
+}
+test "repeated tip is idempotent" {
+    assert classify(tip(), tip()) is .AlreadyIndexed
+}
+test "fork or gap calls reconcile" {
+    assert classify(tip(), Block { height: 11, hash: "other", parent: "wrong" }) is .Reconcile
+    assert classify(tip(), Block { height: 13, hash: "gap", parent: "tip" }) is .Reconcile
+}
+test "inconsistent same block rejected" {
+    assert classify(tip(), Block { height: 10, hash: "tip", parent: "other" }) is .Invalid
+}
+test "self parent rejected" {
+    assert classify(tip(), Block { height: 11, hash: "same", parent: "same" }) is .Invalid
+}
+
